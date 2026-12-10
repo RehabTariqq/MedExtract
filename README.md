@@ -1,55 +1,124 @@
 # MedExtract
 
-An AI-powered medical document intelligence system. Upload medical reports (PDF), extract structured test data, and ask grounded questions about your results using RAG and an AI agent.
+**AI-powered medical document intelligence.** Upload PDF lab reports, extract structured test results (with OCR fallback for scanned PDFs), track biomarkers over time, and ask grounded questions backed by citations from your own documents.
 
-This project is being built on Ubuntu Linux, using Python, FastAPI, MongoDB, React, and modern AI/RAG tooling.
+> **Medical Disclaimer:** MedExtract is an informational document-analysis tool. It does not diagnose medical conditions, recommend treatment, or replace professional medical advice.
 
-## Status
-Deployed on Render:
-- Frontend: https://medextract-frontend.onrender.com/
-- Backend API: https://medextract-backend-mjjf.onrender.com/health
+---
 
-**In active development, following a structured build roadmap.**
+## Live Deployment
 
+| Service | URL | Notes |
+| --- | --- | --- |
+| **Frontend** | https://medextract-frontend.onrender.com/ | React + TypeScript Static Site on Render |
+| **Backend API** | https://medextract-backend-mjjf.onrender.com/health | FastAPI + Docker Web Service on Render |
+| **API Docs (Swagger)** | https://medextract-backend-mjjf.onrender.com/docs | Interactive OpenAPI documentation |
+| **Service Diagnostics** | https://medextract-backend-mjjf.onrender.com/health/services | Safe connectivity check (MongoDB, Qdrant, Groq, Cohere) |
 
+---
 
+## Features
 
-## Development Environment
-- OS: Ubuntu Linux (24.04)
-- Backend: Python, FastAPI, MongoDB
-- Frontend: React, TypeScript, Vite, Tailwind CSS
-- AI: LLM (OpenAI/Gemini), RAG, Qdrant vector database, LangGraph agents
-- DevOps: Docker, Docker Compose
+- **PDF Upload & Background Processing** — Upload PDF lab reports (up to 20 MB); text extraction (`pdfplumber` + `pytesseract` / `poppler` OCR fallback for scanned pages), chunking, vector indexing, structured test extraction, and summary generation run asynchronously in the background with live status updates (`processing`, `processed`, `failed` + retry).
+- **Structured Lab Test Extraction** — Extracts `test_name`, `value`, `unit`, `reference_range`, `status` (`normal`, `high`, `low`, `unclear`), `category`, `page_number`, and `source_text` strictly from the uploaded report.
+- **Plain-Language Report Summary** — Generates a structured 5-section overview highlighting key findings, out-of-range values, and neutral questions to ask a clinician.
+- **Grounded Q&A with Evidence Citations** — Ask questions about a single report or across all uploaded reports using RAG (`Cohere` embeddings + `Qdrant` vector search + `Groq` LLM), with page-level source excerpts.
+- **Test History & Trend Charts** — Track any lab marker (e.g., Hemoglobin, Glucose) across multiple reports with numeric comparisons and interactive charts (`Recharts`).
+- **Hybrid Search** — Combine MongoDB keyword matching (filenames and extracted test names) with Qdrant semantic search.
+- **Tool-Calling AI Assistant** — Conversational assistant with MongoDB-backed session memory that calls `search_documents`, `get_test_history`, `compare_reports`, and `search_evidence` (plus an optional LangGraph workflow endpoint).
 
-## Disclaimer
-MedExtract is an informational document-analysis tool. It does not diagnose conditions, recommend treatment, or replace professional medical advice.
+---
 
-## Running locally (Docker)
+## Tech Stack
 
-1. Copy the env template and fill in your keys:
-   ```
+| Layer | Technologies |
+| --- | --- |
+| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS v4, React Router, Recharts |
+| **Backend** | Python 3.12, FastAPI, Uvicorn, Pydantic v2, Motor (async MongoDB) |
+| **AI & RAG** | Groq (`openai/gpt-oss-120b`), Cohere (`embed-english-v3.0`), Qdrant, LangGraph, Tiktoken |
+| **PDF & OCR** | pdfplumber, pdf2image, Poppler, Tesseract OCR |
+| **Infrastructure** | Docker, Docker Compose, Nginx, Render |
+
+---
+
+## Project Structure
+
+```text
+MedExtract/
+├── backend/
+│   ├── app/
+│   │   ├── agent/          # Tool-calling agent, LangGraph workflow, session memory
+│   │   ├── api/v1/         # FastAPI routers (documents, qa, comparison, search, agent, auth, users)
+│   │   ├── core/           # Config, JWT auth helpers, custom exceptions
+│   │   ├── db/             # Async MongoDB client (Motor + certifi TLS)
+│   │   ├── schemas/        # Pydantic request/response models
+│   │   └── services/       # PDF/OCR, chunking, embeddings, Qdrant, LLM, extraction, RAG, search
+│   ├── Dockerfile
+│   ├── requirements.txt
+│   └── .env.example
+├── frontend/
+│   ├── src/
+│   │   ├── api/client.ts   # Typed API client
+│   │   ├── components/     # DocumentQA, EvidencePanel
+│   │   └── pages/          # DocumentDetail, AskAllReports, TestHistory, Search, AgentChat
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   └── package.json
+├── docker-compose.yml
+└── render.yaml
+```
+
+---
+
+## Running Locally (Docker Compose)
+
+1. **Configure environment variables:**
+   ```bash
    cp backend/.env.example backend/.env
    ```
-   - `GROQ_API_KEY` from https://console.groq.com
-   - `COHERE_API_KEY` from https://dashboard.cohere.com
-   - `JWT_SECRET_KEY`: any long random text
-2. Start everything:
-   ```
+   Fill in your keys in `backend/.env`:
+   - `GROQ_API_KEY` — from https://console.groq.com
+   - `COHERE_API_KEY` — from https://dashboard.cohere.com
+   - `JWT_SECRET_KEY` — any long random secret string
+
+2. **Start all services** (MongoDB, Qdrant, FastAPI backend, and Nginx + React frontend):
+   ```bash
    docker compose up --build
    ```
-3. Open http://localhost:5173 and upload a PDF lab report.
 
-Uploads are processed in the background. The report page shows `processing`, then `processed`, or `failed` with the reason and a "Try again" button.
+3. **Open the app:**
+   Visit http://localhost:5173 and upload a PDF lab report. In Docker Compose, Nginx proxies `/api/` requests from port `5173` directly to `backend:8000`.
+
+---
+
+## Environment Variables
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `MONGO_URI` | Yes | MongoDB connection string (local Docker or MongoDB Atlas `mongodb+srv://...`) |
+| `DATABASE_NAME` | No | MongoDB database name (default: `medextract`) |
+| `GROQ_API_KEY` | Yes | Groq API key for extraction, summaries, RAG, and agent chat |
+| `GROQ_MODEL` | No | Groq model ID (default: `openai/gpt-oss-120b`) |
+| `COHERE_API_KEY` | Yes | Cohere API key for `embed-english-v3.0` embeddings |
+| `QDRANT_URL` | Prod | Qdrant Cloud URL (leave empty for local Docker `QDRANT_HOST`/`QDRANT_PORT`) |
+| `QDRANT_API_KEY` | Prod | Qdrant Cloud API key |
+| `JWT_SECRET_KEY` | Yes | Secret key used for signing JWT tokens |
+| `CORS_ORIGINS` | Yes | Comma-separated allowed browser origins |
+| `VITE_API_URL` | Frontend | Backend base URL for production builds (use `"/"` for Docker Nginx proxy) |
+
+---
 
 ## Deploying on Render
 
-A Blueprint configuration is included in [render.yaml](render.yaml).
+A Blueprint configuration is provided in [render.yaml](render.yaml).
 
-1. **Backend Web Service (`backend/` Docker)**:
-   - Set `MONGO_URI` (MongoDB Atlas — ensure Network Access allows `0.0.0.0/0` so Render can connect), `GROQ_API_KEY`, `COHERE_API_KEY`, `QDRANT_URL`, `QDRANT_API_KEY`, `JWT_SECRET_KEY`, and `CORS_ORIGINS=https://medextract-frontend.onrender.com,http://localhost:5173`.
-   - Health check path: `/health` (and `/health/db` to verify MongoDB connectivity).
-2. **Frontend Static Site (`frontend/`)**:
-   - Build command: `npm ci && npm run build`
-   - Publish directory: `dist`
-   - Environment variable: `VITE_API_URL=https://medextract-backend-mjjf.onrender.com`
-   - Add a **Rewrite** rule (`/*` → `/index.html`) in Render Redirects/Rewrites so deep links (e.g. `/ask`, `/documents/:id`) work on refresh.
+1. **Backend Web Service (`backend/` Docker):**
+   - Set `MONGO_URI`, `GROQ_API_KEY`, `COHERE_API_KEY`, `QDRANT_URL`, `QDRANT_API_KEY`, `JWT_SECRET_KEY`, and `CORS_ORIGINS=https://medextract-frontend.onrender.com,http://localhost:5173`.
+   - In **MongoDB Atlas → Network Access**, allow `0.0.0.0/0` (and ensure the cluster is active) so Render's dynamic outbound IPs can connect.
+   - Health check path: `/health` (use `/health/db` and `/health/services` to verify live dependencies).
+
+2. **Frontend Static Site (`frontend/`):**
+   - **Build Command:** `npm ci && npm run build`
+   - **Publish Directory:** `dist`
+   - **Environment Variable:** `VITE_API_URL=https://medextract-backend-mjjf.onrender.com`
+   - **Redirects / Rewrites:** Add a **Rewrite** rule from `/*` to `/index.html` so direct visits or page refreshes on routes like `/ask`, `/documents/:id`, `/search`, `/tests/history`, and `/agent` work properly.
