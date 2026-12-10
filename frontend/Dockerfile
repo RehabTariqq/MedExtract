@@ -4,8 +4,9 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-# The API address is baked into the JS at build time
-ARG VITE_API_URL=
+# The API address is baked into the JS at build time.
+# docker-compose passes "/" to use nginx /api/ proxy; standalone builds default to Render backend.
+ARG VITE_API_URL=https://medextract-backend-mjjf.onrender.com
 ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build
 

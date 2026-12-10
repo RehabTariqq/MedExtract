@@ -18,7 +18,7 @@ async def upload_document(background_tasks: BackgroundTasks, file: UploadFile = 
     content = await file.read()
 
     is_pdf_type = file.content_type == "application/pdf" or filename.lower().endswith(".pdf")
-    if not is_pdf_type or not content.startswith(b"%PDF"):
+    if not is_pdf_type or b"%PDF" not in content[:1024]:
         raise ValidationException("Only PDF files are allowed")
     if len(content) > storage_service.MAX_FILE_SIZE:
         raise ValidationException("File exceeds maximum size of 20MB")

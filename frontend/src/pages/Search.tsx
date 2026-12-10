@@ -6,12 +6,16 @@ function Search() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResults | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const doSearch = async () => {
     if (!query.trim()) return;
     setLoading(true);
+    setError(null);
     try {
       setResults(await searchAll(query));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Search failed");
     } finally {
       setLoading(false);
     }
@@ -40,6 +44,8 @@ function Search() {
             {loading ? "..." : "Search"}
           </button>
         </div>
+
+        {error && <p className="text-[#C77D3C] text-sm mb-6">{error}</p>}
 
         {results && (
           <div className="space-y-8">

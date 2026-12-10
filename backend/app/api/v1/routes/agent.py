@@ -14,12 +14,15 @@ class AgentRequest(BaseModel):
 
 @router.post("/agent/chat")
 async def agent_chat(request: AgentRequest):
+    message = request.message.strip()
+    if not message:
+        raise HTTPException(status_code=422, detail="Message cannot be empty")
     history = await get_recent_turns(request.session_id)
     try:
-        result = await run_agent(request.message, history=history)
+        result = await run_agent(message, history=history)
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Agent failed: {e}")
-    await save_turn(request.session_id, "user", request.message)
+    await save_turn(request.session_id, "user", message)
     await save_turn(request.session_id, "assistant", result["answer"])
     return result
 

@@ -27,8 +27,9 @@ function App() {
     try {
       const docs = await getDocuments();
       setDocuments(docs);
-    } catch {
-      setError("Could not load documents");
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load documents");
     }
   };
 
@@ -36,12 +37,14 @@ function App() {
     loadDocuments();
   }, []);
 
+  const hasProcessing = documents.some((d) => d.status === "processing");
+
   // Keep refreshing the list while any report is still being processed.
   useEffect(() => {
-    if (!documents.some((d) => d.status === "processing")) return;
+    if (!hasProcessing) return;
     const timer = setInterval(loadDocuments, 3000);
     return () => clearInterval(timer);
-  }, [documents]);
+  }, [hasProcessing]);
 
   const doUpload = async (file: File) => {
     setUploading(true);
@@ -130,23 +133,20 @@ function App() {
         <div className="mt-6 text-xs text-[#1C2B33]/50 leading-relaxed border-l-2 border-[#E3DFD6] pl-3 min-h-[2.5rem] transition-opacity duration-500">
           {NOTES[noteIndex]}
         </div>
-                <Link
-          to="/ask"
-          className="inline-block mt-4 text-sm text-[#4A7C6E] hover:underline"
-        >
-          Ask a question across all your reports &rarr;
-        </Link>
-                <Link to="/tests/history" className="inline-block mt-2 text-sm text-[#4A7C6E] hover:underline">
-          Track a test over time &rarr;
-        </Link>
-        <br />
-        <Link to="/search" className="inline-block mt-2 text-sm text-[#4A7C6E] hover:underline">
-          Search your reports &rarr;
-        </Link>
-        <br />
-        <Link to="/agent" className="inline-block mt-2 text-sm text-[#4A7C6E] hover:underline">
-          Ask the assistant &rarr;
-        </Link>
+        <nav className="mt-4 flex flex-col items-start gap-2">
+          <Link to="/ask" className="text-sm text-[#4A7C6E] hover:underline">
+            Ask a question across all your reports &rarr;
+          </Link>
+          <Link to="/tests/history" className="text-sm text-[#4A7C6E] hover:underline">
+            Track a test over time &rarr;
+          </Link>
+          <Link to="/search" className="text-sm text-[#4A7C6E] hover:underline">
+            Search your reports &rarr;
+          </Link>
+          <Link to="/agent" className="text-sm text-[#4A7C6E] hover:underline">
+            Ask the assistant &rarr;
+          </Link>
+        </nav>
 
         <div className="mt-12">
           <h3 className="text-sm uppercase tracking-wide text-[#1C2B33]/50 mb-3">

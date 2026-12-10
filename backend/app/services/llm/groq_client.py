@@ -16,12 +16,20 @@ def get_groq() -> Groq:
     return _client
 
 
+def _supports_reasoning_effort(model_name: str) -> bool:
+    lowered = model_name.lower()
+    return "gpt-oss" in lowered or "qwen3" in lowered or "deepseek-r1" in lowered
+
+
 class GroqClient(LLMClient):
     def generate(self, prompt: str) -> str:
-        response = get_groq().chat.completions.create(
-            model=GROQ_MODEL,
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0,
-            reasoning_effort="low",  # gpt-oss is a reasoning model; "low" keeps extraction fast
-        )
+        kwargs: dict = {
+            "model": GROQ_MODEL,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0,
+        }
+        if _supports_reasoning_effort(GROQ_MODEL):
+            # gpt-oss is a reasoning model; "low" keeps extraction fast
+            kwargs["reasoning_effort"] = "low"
+        response = get_groq().chat.completions.create(**kwargs)
         return response.choices[0].message.content or ""

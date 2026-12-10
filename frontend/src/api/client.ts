@@ -1,6 +1,12 @@
-// Set VITE_API_URL in frontend/.env.local (local) or in your Render build settings (production).
+// Set VITE_API_URL in frontend/.env.local (local) or Render build settings (production).
+// Use "/" in Docker Compose so requests go through nginx's /api/ proxy on the same origin.
+const rawApiUrl = (import.meta.env.VITE_API_URL as string | undefined)?.trim();
 const API_BASE_URL: string =
-  import.meta.env.VITE_API_URL ?? "https://medextract-backend-mjjf.onrender.com";
+  rawApiUrl === "/"
+    ? ""
+    : rawApiUrl
+      ? rawApiUrl.replace(/\/+$/, "")
+      : "https://medextract-backend-mjjf.onrender.com";
 
 async function errorMessage(res: Response, fallback: string): Promise<string> {
   try {

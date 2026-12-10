@@ -8,11 +8,12 @@ def retrieve_relevant_chunks(query: str, document_id: str | None = None, top_k: 
 
     chunks = []
     for r in results:
+        payload = r.payload or {}
         chunks.append({
-            "chunk_id": r.payload.get("chunk_id"),
-            "document_id": r.payload.get("document_id"),
-            "page_number": r.payload.get("page_number"),
-            "text": r.payload.get("text"),
+            "chunk_id": payload.get("chunk_id"),
+            "document_id": payload.get("document_id", ""),
+            "page_number": payload.get("page_number", 0),
+            "text": payload.get("text", ""),
             "score": r.score,
         })
     return chunks

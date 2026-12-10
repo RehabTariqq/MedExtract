@@ -14,10 +14,11 @@ function DocumentQA({ documentId }: { documentId: string }) {
       const result = await askDocumentQuestion(documentId, question);
       setHistory((prev) => [...prev, { question, result }]);
       setQuestion("");
-    } catch {
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Something went wrong. Please try again.";
       setHistory((prev) => [
         ...prev,
-        { question, result: { answer: "Something went wrong. Please try again.", sources: [] } },
+        { question, result: { answer: message, sources: [] } },
       ]);
     } finally {
       setLoading(false);

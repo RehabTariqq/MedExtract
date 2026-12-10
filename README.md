@@ -5,9 +5,9 @@ An AI-powered medical document intelligence system. Upload medical reports (PDF)
 This project is being built on Ubuntu Linux, using Python, FastAPI, MongoDB, React, and modern AI/RAG tooling.
 
 ## Status
-Local host working up to now;
-
-Test and try: https://3c1ppjbc-5173.inc1.devtunnels.ms/
+Deployed on Render:
+- Frontend: https://medextract-frontend.onrender.com/
+- Backend API: https://medextract-backend-mjjf.onrender.com/health
 
 **In active development, following a structured build roadmap.**
 
@@ -40,3 +40,16 @@ MedExtract is an informational document-analysis tool. It does not diagnose cond
 3. Open http://localhost:5173 and upload a PDF lab report.
 
 Uploads are processed in the background. The report page shows `processing`, then `processed`, or `failed` with the reason and a "Try again" button.
+
+## Deploying on Render
+
+A Blueprint configuration is included in [render.yaml](render.yaml).
+
+1. **Backend Web Service (`backend/` Docker)**:
+   - Set `MONGO_URI` (MongoDB Atlas — ensure Network Access allows `0.0.0.0/0` so Render can connect), `GROQ_API_KEY`, `COHERE_API_KEY`, `QDRANT_URL`, `QDRANT_API_KEY`, `JWT_SECRET_KEY`, and `CORS_ORIGINS=https://medextract-frontend.onrender.com,http://localhost:5173`.
+   - Health check path: `/health` (and `/health/db` to verify MongoDB connectivity).
+2. **Frontend Static Site (`frontend/`)**:
+   - Build command: `npm ci && npm run build`
+   - Publish directory: `dist`
+   - Environment variable: `VITE_API_URL=https://medextract-backend-mjjf.onrender.com`
+   - Add a **Rewrite** rule (`/*` → `/index.html`) in Render Redirects/Rewrites so deep links (e.g. `/ask`, `/documents/:id`) work on refresh.

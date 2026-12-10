@@ -16,8 +16,9 @@ function AgentChat() {
     try {
       const result = await agentChat(userMsg);
       setHistory((prev) => [...prev, { role: "assistant", text: result.answer }]);
-    } catch {
-      setHistory((prev) => [...prev, { role: "assistant", text: "Something went wrong." }]);
+    } catch (err) {
+      const text = err instanceof Error ? err.message : "Something went wrong.";
+      setHistory((prev) => [...prev, { role: "assistant", text }]);
     } finally {
       setLoading(false);
     }

@@ -1,6 +1,6 @@
 """Runs the slow part of an upload (OCR, LLM extraction, embeddings) in the background."""
-import json
 import logging
+import os
 
 from starlette.concurrency import run_in_threadpool
 
@@ -21,11 +21,18 @@ async def process_document(document_id: str, file_path: str) -> None:
     try:
         await document_service.set_status(document_id, "processing")
 
-        # 1. Text (blocking: pdfplumber + OCR) -> run in a worker thread
-        pages = await run_in_threadpool(pdf_service.extract_text_from_pdf, file_path)
-        await document_service.update_document_pages(document_id, pages, "processing")
+        # 1. Text (blocking: pdfplumber + OCR) -> run in a worker thread.
+        # On ephemeral container disks (e.g. Render), the PDF may no longer exist on reprocess;
+        # fall back to previously extracted pages stored in MongoDB if available.
+        if os.path.exists(file_path):
+            pages = await run_in_threadpool(pdf_service.extract_text_from_pdf, file_path)
+            await document_service.update_document_pages(document_id, pages, "processing")
+        else:
+            pages = await document_service.get_document_pages(document_id)
+            if not pages:
+                raise RuntimeError("Original PDF file is no longer available on disk; please re-upload the report.")
 
-        if not any(p["text"].strip() for p in pages):
+        if not any(p.get("text", "").strip() for p in pages):
             raise RuntimeError("No readable text found in this PDF (even after OCR).")
 
         # 2. Embeddings first, so Q&A works even if structured extraction has trouble

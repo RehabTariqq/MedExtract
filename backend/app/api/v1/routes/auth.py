@@ -1,7 +1,8 @@
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
+
+from app.core.security import create_access_token, hash_password, verify_password
 from app.db.database import database
-from app.core.security import hash_password, verify_password, create_access_token
 
 router = APIRouter()
 collection = database["users_auth"]
@@ -9,12 +10,12 @@ collection = database["users_auth"]
 
 class RegisterRequest(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(min_length=6, max_length=72)
 
 
 class LoginRequest(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(min_length=1, max_length=72)
 
 
 @router.post("/register")
@@ -22,7 +23,10 @@ async def register(request: RegisterRequest):
     existing = await collection.find_one({"email": request.email})
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
-    hashed = hash_password(request.password)
+    try:
+        hashed = hash_password(request.password)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     result = await collection.insert_one({"email": request.email, "password": hashed})
     token = create_access_token({"sub": str(result.inserted_id)})
     return {"access_token": token, "token_type": "bearer"}

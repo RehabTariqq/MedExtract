@@ -19,7 +19,11 @@ Answer:
 
 
 def answer_question(question: str, document_id: str | None = None) -> dict:
-    chunks = retrieve_relevant_chunks(question, document_id=document_id, top_k=5)
+    if not question or not question.strip():
+        return {"answer": "Please enter a question.", "sources": []}
+
+    chunks = retrieve_relevant_chunks(question.strip(), document_id=document_id, top_k=5)
+    chunks = [c for c in chunks if (c.get("text") or "").strip()]
 
     if not chunks:
         return {

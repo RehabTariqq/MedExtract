@@ -1,4 +1,6 @@
-from app.services import search_service, comparison_service, rag_service, summary_service, document_service
+from starlette.concurrency import run_in_threadpool
+
+from app.services import comparison_service, rag_service, search_service
 
 TOOL_DEFINITIONS = [
     {
@@ -52,13 +54,13 @@ TOOL_DEFINITIONS = [
 ]
 
 
-async def execute_tool(name: str, arguments: dict) -> dict:
+async def execute_tool(name: str, arguments: dict) -> dict | list:
     if name == "search_documents":
-        return await search_service.combined_search(arguments["query"])
+        return await search_service.combined_search(arguments.get("query", ""))
     if name == "get_test_history":
-        return await comparison_service.get_test_history(arguments["test_name"])
+        return await comparison_service.get_test_history(arguments.get("test_name", ""))
     if name == "compare_reports":
-        return await comparison_service.compare_test(arguments["test_name"])
+        return await comparison_service.compare_test(arguments.get("test_name", ""))
     if name == "search_evidence":
-        return rag_service.answer_question(arguments["question"])
+        return await run_in_threadpool(rag_service.answer_question, arguments.get("question", ""))
     return {"error": f"Unknown tool: {name}"}

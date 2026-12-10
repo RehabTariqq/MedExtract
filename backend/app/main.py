@@ -1,17 +1,18 @@
 import logging
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from pymongo.errors import PyMongoError
 from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 
-from app.db.database import check_connection
 from app.api.v1.router import api_router
 from app.core.config import CORS_ORIGINS
 from app.core.exceptions import MedExtractException
+from app.db.database import check_connection
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("medextract")
@@ -50,6 +51,15 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     )
 
 
+@app.exception_handler(PyMongoError)
+async def pymongo_exception_handler(request: Request, exc: PyMongoError):
+    logger.exception("Database error on %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=503,
+        content={"error": "Database unavailable. Check MongoDB connection settings.", "detail": None},
+    )
+
+
 @app.exception_handler(Exception)
 async def generic_exception_handler(request: Request, exc: Exception):
     logger.exception("Unhandled error on %s %s", request.method, request.url.path)
@@ -57,6 +67,11 @@ async def generic_exception_handler(request: Request, exc: Exception):
         status_code=500,
         content={"error": "Internal server error", "detail": None},
     )
+
+
+@app.get("/")
+def root():
+    return {"status": "ok", "service": "MedExtract API", "docs": "/docs"}
 
 
 @app.get("/health")
@@ -69,4 +84,7 @@ async def health_check_db():
     connected = await check_connection()
     if connected:
         return {"status": "ok", "database": "connected"}
-    return {"status": "error", "database": "not connected"}
+    return JSONResponse(
+        status_code=503,
+        content={"status": "error", "database": "not connected"},
+    )

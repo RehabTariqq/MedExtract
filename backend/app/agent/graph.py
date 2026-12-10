@@ -1,11 +1,15 @@
-from typing import TypedDict, Optional
+import json
+import re
+from typing import Optional, TypedDict
+
+from starlette.concurrency import run_in_threadpool
+
 from app.agent.tools import execute_tool
 from app.services.llm.factory import get_llm_client
-import json
 
 LANGGRAPH_AVAILABLE = True
 try:
-    from langgraph.graph import StateGraph, END
+    from langgraph.graph import END, StateGraph
 except ImportError:
     LANGGRAPH_AVAILABLE = False
 
@@ -27,8 +31,8 @@ def route_query(state: GraphState) -> GraphState:
 
 
 async def run_compare(state: GraphState) -> GraphState:
-    words = state["query"].split()
-    test_name = words[-1]
+    words = re.findall(r"[A-Za-z0-9\-]+", state["query"])
+    test_name = words[-1] if words else state["query"].strip()
     result = await execute_tool("compare_reports", {"test_name": test_name})
     state["tool_result"] = result
     return state
@@ -40,7 +44,7 @@ async def run_evidence(state: GraphState) -> GraphState:
     return state
 
 
-def generate_response(state: GraphState) -> GraphState:
+async def generate_response(state: GraphState) -> GraphState:
     client = get_llm_client()
     prompt = f"""Based on this tool result, answer the user's question concisely and factually.
 Never invent data not present in the result.
@@ -49,7 +53,7 @@ Question: {state['query']}
 Tool result: {json.dumps(state['tool_result'], default=str)}
 
 Answer:"""
-    state["answer"] = client.generate(prompt)
+    state["answer"] = await run_in_threadpool(client.generate, prompt)
     return state
 
 

@@ -7,13 +7,17 @@ function TestHistory() {
   const [testName, setTestName] = useState("");
   const [data, setData] = useState<ComparisonResponse | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const search = async () => {
     if (!testName.trim()) return;
     setLoading(true);
+    setError(null);
     try {
       const result = await getTestHistory(testName);
       setData(result);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load test history");
     } finally {
       setLoading(false);
     }
@@ -22,7 +26,7 @@ function TestHistory() {
   const chartData = data?.history
     .map((h) => ({
       date: new Date(h.uploaded_at).toLocaleDateString(),
-      value: parseFloat(h.value),
+      value: parseFloat(h.value.replace(/,/g, "")),
     }))
     .filter((d) => !isNaN(d.value));
 
@@ -53,6 +57,8 @@ function TestHistory() {
             {loading ? "Searching..." : "Search"}
           </button>
         </div>
+
+        {error && <p className="text-[#C77D3C] text-sm mb-6">{error}</p>}
 
         {data && data.history.length === 0 && (
           <p className="text-sm text-[#1C2B33]/50">No history found for "{data.test_name}".</p>

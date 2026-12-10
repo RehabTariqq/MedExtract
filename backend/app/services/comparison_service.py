@@ -5,7 +5,7 @@ collection = database["documents"]
 
 
 def _parse_numeric(value: str) -> float | None:
-    match = re.search(r"-?\d+\.?\d*", value.replace(",", ""))
+    match = re.search(r"-?\d+(?:\.\d+)?", value.replace(",", ""))
     return float(match.group()) if match else None
 
 
