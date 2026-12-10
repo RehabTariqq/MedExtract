@@ -8,11 +8,20 @@ from pymongo.errors import PyMongoError
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
+from starlette.concurrency import run_in_threadpool
 
 from app.api.v1.router import api_router
-from app.core.config import CORS_ORIGINS
+from app.core.config import (
+    COHERE_API_KEY,
+    CORS_ORIGINS,
+    GROQ_API_KEY,
+    MONGO_URI,
+    QDRANT_HOST,
+    QDRANT_URL,
+)
 from app.core.exceptions import MedExtractException
-from app.db.database import check_connection
+from app.db.database import check_connection_status
+from app.services.vector_store import get_qdrant_client
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("medextract")
@@ -81,10 +90,33 @@ def health_check():
 
 @app.get("/health/db")
 async def health_check_db():
-    connected = await check_connection()
+    connected, error_type = await check_connection_status()
     if connected:
         return {"status": "ok", "database": "connected"}
     return JSONResponse(
         status_code=503,
-        content={"status": "error", "database": "not connected"},
+        content={"status": "error", "database": "not connected", "error_type": error_type},
     )
+
+
+@app.get("/health/services")
+async def health_check_services():
+    """Reports connectivity/configuration status without exposing secrets or URIs."""
+    mongo_ok, mongo_err = await check_connection_status()
+    mongo_configured = bool(MONGO_URI and "localhost" not in MONGO_URI and "127.0.0.1" not in MONGO_URI)
+
+    qdrant_configured = bool(QDRANT_URL or (QDRANT_HOST and QDRANT_HOST != "localhost"))
+    qdrant_ok = False
+    qdrant_err = None
+    try:
+        await run_in_threadpool(get_qdrant_client().get_collections)
+        qdrant_ok = True
+    except Exception as e:
+        qdrant_err = type(e).__name__
+
+    return {
+        "mongodb": {"configured": mongo_configured, "connected": mongo_ok, "error_type": mongo_err},
+        "qdrant": {"configured": qdrant_configured, "connected": qdrant_ok, "error_type": qdrant_err},
+        "groq": {"configured": bool(GROQ_API_KEY)},
+        "cohere": {"configured": bool(COHERE_API_KEY)},
+    }

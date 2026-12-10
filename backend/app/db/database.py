@@ -22,9 +22,14 @@ database = client[DATABASE_NAME]
 
 
 async def check_connection() -> bool:
+    connected, _ = await check_connection_status()
+    return connected
+
+
+async def check_connection_status() -> tuple[bool, str | None]:
     try:
         await client.admin.command("ping")
-        return True
+        return True, None
     except Exception as e:
         logger.warning("MongoDB connection error: %s: %s", type(e).__name__, e)
-        return False
+        return False, type(e).__name__
