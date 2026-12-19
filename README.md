@@ -2,7 +2,7 @@
 
 **AI-powered medical document intelligence.** Upload PDF lab reports, extract structured test results (with OCR fallback for scanned PDFs), track biomarkers over time, and ask grounded questions backed by citations from your own documents.
 
-> **Medical Disclaimer:** MedExtract is an informational document-analysis tool. It does not diagnose medical conditions, recommend treatment, or replace professional medical advice.
+> **Medical Disclaimer:** MedExtract is an informational document-analysis tool. It does not diagnose medical conditions, recommend treatment, or replace professional medical advice..
 
 ---
 
