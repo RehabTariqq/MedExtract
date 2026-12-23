@@ -20,8 +20,8 @@ from app.core.config import (
     QDRANT_URL,
 )
 from app.core.exceptions import MedExtractException
-from app.db.database import check_connection_status
-from app.services.vector_store import get_qdrant_client
+from app.db.database import check_connection_status, get_storage_mode
+from app.services.vector_store import get_qdrant_client, get_qdrant_mode
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("medextract")
@@ -92,11 +92,13 @@ def health_check():
 async def health_check_db():
     connected, error_type = await check_connection_status()
     if connected:
-        return {"status": "ok", "database": "connected"}
-    return JSONResponse(
-        status_code=503,
-        content={"status": "error", "database": "not connected", "error_type": error_type},
-    )
+        return {"status": "ok", "database": "connected", "mode": "mongodb"}
+    return {
+        "status": "ok",
+        "database": "local_sqlite_fallback",
+        "mongodb_error": error_type,
+        "mode": get_storage_mode(),
+    }
 
 
 @app.get("/health/services")
@@ -115,8 +117,18 @@ async def health_check_services():
         qdrant_err = type(e).__name__
 
     return {
-        "mongodb": {"configured": mongo_configured, "connected": mongo_ok, "error_type": mongo_err},
-        "qdrant": {"configured": qdrant_configured, "connected": qdrant_ok, "error_type": qdrant_err},
+        "mongodb": {
+            "configured": mongo_configured,
+            "connected": mongo_ok,
+            "error_type": mongo_err,
+            "active_mode": "mongodb" if mongo_ok else "local_sqlite_fallback",
+        },
+        "qdrant": {
+            "configured": qdrant_configured,
+            "connected": qdrant_ok,
+            "error_type": qdrant_err,
+            "mode": get_qdrant_mode(),
+        },
         "groq": {"configured": bool(GROQ_API_KEY)},
         "cohere": {"configured": bool(COHERE_API_KEY)},
     }

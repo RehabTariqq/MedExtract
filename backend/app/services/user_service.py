@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from bson import ObjectId
 from app.db.database import database
 from app.schemas.user import UserCreate, UserResponse
@@ -20,7 +20,7 @@ async def create_user(user_data: UserCreate) -> UserResponse:
     user_doc = {
         "name": user_data.name,
         "email": user_data.email,
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(timezone.utc),
     }
     result = await collection.insert_one(user_doc)
     user_doc["_id"] = result.inserted_id

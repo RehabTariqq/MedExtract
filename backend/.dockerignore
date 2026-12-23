@@ -4,3 +4,5 @@ __pycache__/
 .env
 storage/uploads/*
 !storage/uploads/.gitkeep
+storage/medextract.db*
+storage/qdrant/

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from bson import ObjectId
 from app.db.database import database
 from app.schemas.document import DocumentResponse
@@ -22,7 +22,7 @@ async def create_document(filename: str, file_path: str) -> DocumentResponse:
         "filename": filename,
         "file_path": file_path,
         "status": "processing",
-        "uploaded_at": datetime.utcnow(),
+        "uploaded_at": datetime.now(timezone.utc),
         "pages": [],
         "tests": [],
         "error": None,

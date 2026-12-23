@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from app.db.database import database
 
 collection = database["conversations"]
@@ -9,7 +9,7 @@ async def save_turn(session_id: str, role: str, content: str):
         "session_id": session_id,
         "role": role,
         "content": content,
-        "timestamp": datetime.utcnow(),
+        "timestamp": datetime.now(timezone.utc),
     })
 
 

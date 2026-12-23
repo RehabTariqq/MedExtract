@@ -34,8 +34,8 @@
 | Layer | Technologies |
 | --- | --- |
 | **Frontend** | React 19, TypeScript, Vite, Tailwind CSS v4, React Router, Recharts |
-| **Backend** | Python 3.12, FastAPI, Uvicorn, Pydantic v2, Motor (async MongoDB) |
-| **AI & RAG** | Groq (`openai/gpt-oss-120b`), Cohere (`embed-english-v3.0`), Qdrant, LangGraph, Tiktoken |
+| **Backend** | Python 3.12, FastAPI, Uvicorn, Pydantic v2, Motor (MongoDB) + SQLite fallback |
+| **AI & RAG** | Groq (`openai/gpt-oss-120b`), Cohere (`embed-english-v3.0`), Qdrant (Cloud/Server/Embedded), LangGraph, Tiktoken |
 | **PDF & OCR** | pdfplumber, pdf2image, Poppler, Tesseract OCR |
 | **Infrastructure** | Docker, Docker Compose, Nginx, Render |
 
@@ -113,12 +113,12 @@ MedExtract/
 A Blueprint configuration is provided in [render.yaml](render.yaml).
 
 1. **Backend Web Service (`backend/` Docker):**
-   - Set `MONGO_URI`, `GROQ_API_KEY`, `COHERE_API_KEY`, `QDRANT_URL`, `QDRANT_API_KEY`, `JWT_SECRET_KEY`, and `CORS_ORIGINS=https://medextract-frontend.onrender.com,http://localhost:5173`.
-   - In **MongoDB Atlas → Network Access**, allow `0.0.0.0/0` (and ensure the cluster is active) so Render's dynamic outbound IPs can connect.
+   - Set `GROQ_API_KEY`, `COHERE_API_KEY`, `JWT_SECRET_KEY`, and `CORS_ORIGINS=https://medextract-frontend.onrender.com,http://localhost:5173`.
+   - For persistent cloud storage, also set `MONGO_URI` (MongoDB Atlas with `0.0.0.0/0` Network Access allowed) and `QDRANT_URL` + `QDRANT_API_KEY` (Qdrant Cloud). If MongoDB or Qdrant Cloud is unreachable or unset, the backend automatically falls back to local SQLite and embedded Qdrant storage (ephemeral across Render container restarts).
    - Health check path: `/health` (use `/health/db` and `/health/services` to verify live dependencies).
 
 2. **Frontend Static Site (`frontend/`):**
    - **Build Command:** `npm ci && npm run build`
    - **Publish Directory:** `dist`
    - **Environment Variable:** `VITE_API_URL=https://medextract-backend-mjjf.onrender.com`
-   - **Redirects / Rewrites:** Add a **Rewrite** rule from `/*` to `/index.html` so direct visits or page refreshes on routes like `/ask`, `/documents/:id`, `/search`, `/tests/history`, and `/agent` work properly.
+   - Uses `HashRouter` so all routes (`/`, `/#/ask`, `/#/documents/:id`, `/#/search`, `/#/tests/history`, `/#/agent`) work directly on static hosts without extra rewrite rules.
