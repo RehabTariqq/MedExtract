@@ -25,7 +25,9 @@
 - **Grounded Q&A with Evidence Citations** — Ask questions about a single report or across all uploaded reports using RAG (`Cohere` embeddings + `Qdrant` vector search + `Groq` LLM), with page-level source excerpts.
 - **Test History & Trend Charts** — Track any lab marker (e.g., Hemoglobin, Glucose) across multiple reports with numeric comparisons and interactive charts (`Recharts`).
 - **Hybrid Search** — Combine MongoDB keyword matching (filenames and extracted test names) with Qdrant semantic search.
-- **Tool-Calling AI Assistant** — Conversational assistant with MongoDB-backed session memory that calls `search_documents`, `get_test_history`, `compare_reports`, and `search_evidence` (plus an optional LangGraph workflow endpoint).
+- **Tool-Calling AI Assistant** — Conversational assistant with session memory that calls `search_documents`, `get_test_history`, `compare_reports`, and `search_evidence` (plus an optional LangGraph workflow endpoint).
+- **Report Management, Editing & Export** — Pin/star reports, filter by status or filename, edit and save report metadata (`report_date`, `lab_name`, personal notes), manually edit/add/remove extracted test rows, export results to CSV, or delete a report (cleaning up database records, vector chunks, and uploaded files).
+- **Saved Notes & Insights** — Bookmark AI answers/insights directly from Q&A or the assistant, or write personal health notes and doctor questions on the `/saved` page.
 
 ---
 
@@ -48,11 +50,11 @@ MedExtract/
 ├── backend/
 │   ├── app/
 │   │   ├── agent/          # Tool-calling agent, LangGraph workflow, session memory
-│   │   ├── api/v1/         # FastAPI routers (documents, qa, comparison, search, agent, auth, users)
+│   │   ├── api/v1/         # FastAPI routers (documents, qa, comparison, search, agent, saved, auth, users)
 │   │   ├── core/           # Config, JWT auth helpers, custom exceptions
-│   │   ├── db/             # Async MongoDB client (Motor + certifi TLS)
+│   │   ├── db/             # Async MongoDB client (Motor + certifi TLS) + SQLite fallback
 │   │   ├── schemas/        # Pydantic request/response models
-│   │   └── services/       # PDF/OCR, chunking, embeddings, Qdrant, LLM, extraction, RAG, search
+│   │   └── services/       # PDF/OCR, chunking, embeddings, Qdrant, LLM, extraction, RAG, search, saved
 │   ├── Dockerfile
 │   ├── requirements.txt
 │   └── .env.example
@@ -60,7 +62,7 @@ MedExtract/
 │   ├── src/
 │   │   ├── api/client.ts   # Typed API client
 │   │   ├── components/     # DocumentQA, EvidencePanel
-│   │   └── pages/          # DocumentDetail, AskAllReports, TestHistory, Search, AgentChat
+│   │   └── pages/          # DocumentDetail, AskAllReports, TestHistory, Search, AgentChat, SavedNotes
 │   ├── Dockerfile
 │   ├── nginx.conf
 │   └── package.json

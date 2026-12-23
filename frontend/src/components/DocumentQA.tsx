@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { askDocumentQuestion, type QAResponse } from "../api/client";
+import { askDocumentQuestion, createSavedNote, type QAResponse } from "../api/client";
 import EvidencePanel from "./EvidencePanel";
 
-function DocumentQA({ documentId }: { documentId: string }) {
+function DocumentQA({ documentId, documentName }: { documentId: string; documentName?: string }) {
   const [question, setQuestion] = useState("");
-  const [history, setHistory] = useState<{ question: string; result: QAResponse }[]>([]);
+  const [history, setHistory] = useState<{ question: string; result: QAResponse; saved?: boolean }[]>([]);
   const [loading, setLoading] = useState(false);
 
   const handleAsk = async () => {
@@ -25,6 +25,23 @@ function DocumentQA({ documentId }: { documentId: string }) {
     }
   };
 
+  const handleSave = async (index: number) => {
+    const entry = history[index];
+    if (!entry || entry.saved) return;
+    try {
+      await createSavedNote({
+        title: entry.question,
+        content: entry.result.answer,
+        category: "insight",
+        document_id: documentId,
+        document_name: documentName ?? null,
+      });
+      setHistory((prev) => prev.map((item, i) => (i === index ? { ...item, saved: true } : item)));
+    } catch {
+      /* ignore */
+    }
+  };
+
   return (
     <div className="mt-10 border-t border-[#E3DFD6] pt-8">
       <h3 className="text-sm uppercase tracking-wide text-[#1C2B33]/50 mb-4">
@@ -34,7 +51,19 @@ function DocumentQA({ documentId }: { documentId: string }) {
       <div className="space-y-6 mb-6">
         {history.map((entry, i) => (
           <div key={i}>
-            <p className="text-sm font-medium mb-1">{entry.question}</p>
+            <div className="flex items-start justify-between gap-2 mb-1">
+              <p className="text-sm font-medium">{entry.question}</p>
+              {entry.result.sources.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleSave(i)}
+                  disabled={entry.saved}
+                  className="text-xs text-[#4A7C6E] hover:underline shrink-0 disabled:opacity-50"
+                >
+                  {entry.saved ? "Saved" : "Save insight"}
+                </button>
+              )}
+            </div>
             <p className="text-sm text-[#1C2B33]/80 leading-relaxed">{entry.result.answer}</p>
             <EvidencePanel sources={entry.result.sources} />
           </div>

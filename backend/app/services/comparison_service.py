@@ -18,12 +18,13 @@ async def get_test_history(test_name: str) -> list[dict]:
                     "document_id": str(doc["_id"]),
                     "filename": doc["filename"],
                     "uploaded_at": doc["uploaded_at"],
+                    "report_date": doc.get("report_date"),
                     "value": test["value"],
                     "unit": test.get("unit"),
                     "reference_range": test.get("reference_range"),
                     "status": test["status"],
                 })
-    history.sort(key=lambda x: x["uploaded_at"])
+    history.sort(key=lambda x: x["report_date"] or x["uploaded_at"].strftime("%Y-%m-%d"))
     return history
 
 

@@ -99,6 +99,11 @@ class _UpdateResult:
     modified_count: int
 
 
+@dataclass
+class _DeleteResult:
+    deleted_count: int
+
+
 class LocalCursor:
     def __init__(self, docs: list[dict]):
         self._docs = docs
@@ -156,6 +161,13 @@ class LocalCollection:
                 return _UpdateResult(matched_count=1, modified_count=1)
         return _UpdateResult(matched_count=0, modified_count=0)
 
+    async def delete_one(self, filt: dict) -> _DeleteResult:
+        for doc in self._store.load_all(self._name):
+            if _matches(doc, filt):
+                self._store.delete(self._name, str(doc["_id"]))
+                return _DeleteResult(deleted_count=1)
+        return _DeleteResult(deleted_count=0)
+
     def find(self, filt: dict | None = None) -> LocalCursor:
         matched = [doc for doc in self._store.load_all(self._name) if _matches(doc, filt)]
         return LocalCursor(matched)
@@ -197,6 +209,14 @@ class LocalSQLiteStore:
                 ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data
                 """,
                 (collection, doc_id, payload),
+            )
+            self._conn.commit()
+
+    def delete(self, collection: str, doc_id: str) -> None:
+        with self._lock:
+            self._conn.execute(
+                "DELETE FROM documents WHERE collection = ? AND id = ?",
+                (collection, doc_id),
             )
             self._conn.commit()
 

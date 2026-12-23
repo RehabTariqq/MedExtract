@@ -9,6 +9,7 @@ from qdrant_client.models import (
     Distance,
     FieldCondition,
     Filter,
+    FilterSelector,
     MatchValue,
     PayloadSchemaType,
     PointStruct,
@@ -127,3 +128,20 @@ def search_similar(query_vector: list[float], document_id: str | None = None, to
             with_payload=True,
         )
     return response.points
+
+
+def delete_document_chunks(document_id: str) -> None:
+    """Remove all vector chunks belonging to a deleted document."""
+    try:
+        qdrant = get_qdrant_client()
+        existing = {c.name for c in qdrant.get_collections().collections}
+        if COLLECTION_NAME not in existing:
+            return
+        selector = FilterSelector(
+            filter=Filter(must=[FieldCondition(key="document_id", match=MatchValue(value=document_id))])
+        )
+        lock = _local_io_lock if _client_mode == "local_embedded" else nullcontext()
+        with lock:
+            qdrant.delete(collection_name=COLLECTION_NAME, points_selector=selector)
+    except Exception as e:
+        logger.warning("Could not delete vector chunks for %s: %s", document_id, e)

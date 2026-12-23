@@ -8,6 +8,7 @@ import AskAllReports from "./pages/AskAllReports.tsx";
 import TestHistory from "./pages/TestHistory.tsx";
 import Search from "./pages/Search.tsx";
 import AgentChat from "./pages/AgentChat.tsx";
+import SavedNotes from "./pages/SavedNotes.tsx";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -19,6 +20,7 @@ createRoot(document.getElementById("root")!).render(
         <Route path="/tests/history" element={<TestHistory />} />
         <Route path="/search" element={<Search />} />
         <Route path="/agent" element={<AgentChat />} />
+        <Route path="/saved" element={<SavedNotes />} />
       </Routes>
     </HashRouter>
   </StrictMode>,

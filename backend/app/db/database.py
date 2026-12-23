@@ -145,6 +145,16 @@ class _SmartCollection:
             _use_fallback = True
             return await _get_local_store()[self._name].update_one(filt, update)
 
+    async def delete_one(self, filt: dict):
+        global _use_fallback
+        target = await self._target()
+        try:
+            return await target.delete_one(filt)
+        except PyMongoError as e:
+            logger.warning("MongoDB delete_one failed (%s); switching to SQLite fallback", type(e).__name__)
+            _use_fallback = True
+            return await _get_local_store()[self._name].delete_one(filt)
+
     def find(self, filt: dict | None = None) -> _SmartCursor:
         return _SmartCursor(self, filt)
 

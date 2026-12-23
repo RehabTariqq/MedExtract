@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { agentChat } from "../api/client";
+import { agentChat, createSavedNote } from "../api/client";
 
 function AgentChat() {
   const [message, setMessage] = useState("");
-  const [history, setHistory] = useState<{ role: "user" | "assistant"; text: string }[]>([]);
+  const [history, setHistory] = useState<{ role: "user" | "assistant"; text: string; saved?: boolean }[]>([]);
   const [loading, setLoading] = useState(false);
 
   const send = async () => {
@@ -24,11 +24,30 @@ function AgentChat() {
     }
   };
 
+  const handleSave = async (index: number) => {
+    const entry = history[index];
+    if (!entry || entry.role !== "assistant" || entry.saved) return;
+    const promptText = history[index - 1]?.role === "user" ? history[index - 1].text : "Assistant note";
+    try {
+      await createSavedNote({
+        title: promptText.slice(0, 80),
+        content: entry.text,
+        category: "insight",
+      });
+      setHistory((prev) => prev.map((item, i) => (i === index ? { ...item, saved: true } : item)));
+    } catch {
+      /* ignore */
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-[#1C2B33]">
       <header className="border-b border-[#E3DFD6] px-8 py-5 flex items-center justify-between">
         <Link to="/" className="font-serif-display text-2xl">MedExtract</Link>
-        <span className="text-sm text-[#4A7C6E]">Document Intelligence</span>
+        <div className="flex items-center gap-4">
+          <Link to="/saved" className="text-xs text-[#4A7C6E] hover:underline">Saved notes</Link>
+          <span className="text-sm text-[#4A7C6E]">Document Intelligence</span>
+        </div>
       </header>
 
       <main className="max-w-2xl mx-auto px-8 py-12">
@@ -37,8 +56,18 @@ function AgentChat() {
 
         <div className="space-y-4 mb-6 min-h-[200px]">
           {history.map((m, i) => (
-            <div key={i} className={m.role === "user" ? "font-medium" : "text-[#1C2B33]/80"}>
-              {m.text}
+            <div key={i} className={m.role === "user" ? "font-medium" : "text-[#1C2B33]/80 flex items-start justify-between gap-3"}>
+              <span className="whitespace-pre-wrap">{m.text}</span>
+              {m.role === "assistant" && (
+                <button
+                  type="button"
+                  onClick={() => handleSave(i)}
+                  disabled={m.saved}
+                  className="text-xs text-[#4A7C6E] hover:underline shrink-0 disabled:opacity-50"
+                >
+                  {m.saved ? "Saved" : "Save"}
+                </button>
+              )}
             </div>
           ))}
         </div>

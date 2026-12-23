@@ -17,3 +17,13 @@ def save_upload_file(file_content: bytes, original_filename: str) -> str:
     with open(file_path, "wb") as f:
         f.write(file_content)
     return file_path
+
+
+def delete_upload_file(file_path: str | None) -> None:
+    if not file_path:
+        return
+    try:
+        if os.path.exists(file_path):
+            os.remove(file_path)
+    except OSError:
+        pass

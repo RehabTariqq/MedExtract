@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { uploadDocument, getDocuments, type DocumentItem } from "./api/client";
+import {
+  deleteDocument,
+  getDocuments,
+  updateDocument,
+  uploadDocument,
+  type DocumentItem,
+} from "./api/client";
 
 const NOTES = [
   "Reference ranges vary by lab — always compare your result to the range printed on that specific report.",
@@ -15,6 +21,10 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [noteIndex, setNoteIndex] = useState(0);
+  const [filter, setFilter] = useState<"all" | "starred" | "processed" | "failed">("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -58,6 +68,39 @@ function App() {
       setUploading(false);
     }
   };
+
+  const handleToggleStar = async (doc: DocumentItem) => {
+    try {
+      const updated = await updateDocument(doc.id, { starred: !doc.starred });
+      setDocuments((prev) => prev.map((d) => (d.id === doc.id ? updated : d)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update report");
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    setDeletingId(id);
+    setError(null);
+    try {
+      await deleteDocument(id);
+      setDocuments((prev) => prev.filter((d) => d.id !== id));
+      setConfirmDeleteId(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete report");
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const visibleDocuments = documents.filter((doc) => {
+    if (filter === "starred" && !doc.starred) return false;
+    if (filter === "processed" && doc.status !== "processed") return false;
+    if (filter === "failed" && doc.status !== "failed") return false;
+    if (searchQuery.trim() && !doc.filename.toLowerCase().includes(searchQuery.trim().toLowerCase())) {
+      return false;
+    }
+    return true;
+  });
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -146,26 +189,82 @@ function App() {
           <Link to="/agent" className="text-sm text-[#4A7C6E] hover:underline">
             Ask the assistant &rarr;
           </Link>
+          <Link to="/saved" className="text-sm text-[#4A7C6E] hover:underline">
+            Saved notes &amp; insights &rarr;
+          </Link>
         </nav>
 
         <div className="mt-12">
-          <h3 className="text-sm uppercase tracking-wide text-[#1C2B33]/50 mb-3">
-            Your reports
-          </h3>
-          {documents.length === 0 ? (
-            <p className="text-[#1C2B33]/50 text-sm">No reports uploaded yet.</p>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+            <h3 className="text-sm uppercase tracking-wide text-[#1C2B33]/50">
+              Your reports ({documents.length})
+            </h3>
+            {documents.length > 0 && (
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Filter by filename..."
+                className="border border-[#E3DFD6] rounded-sm px-2.5 py-1 text-xs focus:outline-none focus:border-[#4A7C6E] sm:w-48"
+              />
+            )}
+          </div>
+
+          {documents.length > 0 && (
+            <div className="flex gap-2 mb-4 flex-wrap">
+              {(["all", "starred", "processed", "failed"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  onClick={() => setFilter(tab)}
+                  className={`text-xs px-2.5 py-1 rounded-sm border capitalize transition-colors ${
+                    filter === tab
+                      ? "border-[#4A7C6E] bg-[#4A7C6E] text-[#FAF9F6]"
+                      : "border-[#E3DFD6] text-[#1C2B33]/70 hover:border-[#4A7C6E]"
+                  }`}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {visibleDocuments.length === 0 ? (
+            <p className="text-[#1C2B33]/50 text-sm">
+              {documents.length === 0 ? "No reports uploaded yet." : "No reports match this filter."}
+            </p>
           ) : (
             <ul className="divide-y divide-[#E3DFD6]">
-              {documents.map((doc) => (
-                <Link to={`/documents/${doc.id}`} key={doc.id}>
-                  <li className="py-3 flex items-center justify-between hover:bg-[#4A7C6E]/5 px-2 -mx-2 rounded-sm transition-colors cursor-pointer">
-                    <span className="flex items-center gap-2">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1C2B33" strokeOpacity="0.4" strokeWidth="1.6">
-                        <path d="M6 3h9l4 4v14a1 1 0 01-1 1H6a1 1 0 01-1-1V4a1 1 0 011-1z" />
-                        <path d="M15 3v4h4" />
-                      </svg>
-                      {doc.filename}
-                    </span>
+              {visibleDocuments.map((doc) => (
+                <li
+                  key={doc.id}
+                  className="py-3 flex items-center justify-between gap-3 hover:bg-[#4A7C6E]/5 px-2 -mx-2 rounded-sm transition-colors"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleStar(doc)}
+                      title={doc.starred ? "Unpin report" : "Pin report"}
+                      className={`text-sm leading-none shrink-0 ${
+                        doc.starred ? "text-[#C77D3C]" : "text-[#1C2B33]/25 hover:text-[#C77D3C]"
+                      }`}
+                    >
+                      {doc.starred ? "★" : "☆"}
+                    </button>
+                    <Link to={`/documents/${doc.id}`} className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 truncate">
+                        <span className="truncate text-sm">{doc.filename}</span>
+                      </div>
+                      <div className="text-xs text-[#1C2B33]/45 mt-0.5">
+                        {doc.report_date || new Date(doc.uploaded_at).toLocaleDateString()}
+                        {typeof doc.test_count === "number" && doc.status === "processed"
+                          ? ` · ${doc.test_count} test${doc.test_count === 1 ? "" : "s"}`
+                          : ""}
+                        {doc.lab_name ? ` · ${doc.lab_name}` : ""}
+                      </div>
+                    </Link>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
                     <span
                       className={`text-xs px-2 py-0.5 rounded-sm ${
                         doc.status === "processed"
@@ -177,8 +276,37 @@ function App() {
                     >
                       {doc.status}
                     </span>
-                  </li>
-                </Link>
+
+                    {confirmDeleteId === doc.id ? (
+                      <div className="flex items-center gap-1.5 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(doc.id)}
+                          disabled={deletingId === doc.id}
+                          className="text-red-700 font-medium hover:underline disabled:opacity-50"
+                        >
+                          {deletingId === doc.id ? "Deleting..." : "Confirm"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="text-[#1C2B33]/50 hover:underline"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(doc.id)}
+                        title="Delete report"
+                        className="text-xs text-[#1C2B33]/40 hover:text-red-700 px-1"
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
+                </li>
               ))}
             </ul>
           )}

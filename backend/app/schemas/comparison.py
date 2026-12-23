@@ -7,6 +7,7 @@ class TestHistoryItem(BaseModel):
     document_id: str
     filename: str
     uploaded_at: datetime
+    report_date: Optional[str] = None
     value: str
     unit: Optional[str] = None
     reference_range: Optional[str] = None

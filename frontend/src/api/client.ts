@@ -25,11 +25,11 @@ export async function apiGet<T>(path: string): Promise<T> {
   return res.json();
 }
 
-async function apiPost<T>(path: string, body?: unknown): Promise<T> {
+async function apiSend<T>(path: string, method: "POST" | "PATCH" | "PUT" | "DELETE", body?: unknown): Promise<T> {
   const res = await fetch(`${API_BASE_URL}${path}`, {
-    method: "POST",
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
+    method,
+    headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) throw new Error(await errorMessage(res, "Request failed"));
   return res.json();
@@ -43,6 +43,19 @@ export interface DocumentItem {
   status: "uploaded" | "processing" | "processed" | "failed" | string;
   uploaded_at: string;
   error?: string | null;
+  report_date?: string | null;
+  lab_name?: string | null;
+  notes?: string;
+  starred?: boolean;
+  test_count?: number;
+}
+
+export interface DocumentUpdatePayload {
+  filename?: string;
+  report_date?: string | null;
+  lab_name?: string | null;
+  notes?: string;
+  starred?: boolean;
 }
 
 export async function uploadDocument(file: File): Promise<DocumentItem> {
@@ -58,8 +71,12 @@ export async function uploadDocument(file: File): Promise<DocumentItem> {
 
 export const getDocuments = () => apiGet<DocumentItem[]>("/api/v1/documents/");
 export const getDocument = (id: string) => apiGet<DocumentItem>(`/api/v1/documents/${id}`);
+export const updateDocument = (id: string, data: DocumentUpdatePayload) =>
+  apiSend<DocumentItem>(`/api/v1/documents/${id}`, "PATCH", data);
+export const deleteDocument = (id: string) =>
+  apiSend<{ message: string; id: string }>(`/api/v1/documents/${id}`, "DELETE");
 export const reprocessDocument = (id: string) =>
-  apiPost<DocumentItem>(`/api/v1/documents/${id}/reprocess`);
+  apiSend<DocumentItem>(`/api/v1/documents/${id}/reprocess`, "POST");
 
 export interface MedicalTest {
   test_name: string;
@@ -74,6 +91,8 @@ export interface MedicalTest {
 
 export const getDocumentTests = (id: string) =>
   apiGet<MedicalTest[]>(`/api/v1/documents/${id}/tests`);
+export const saveDocumentTests = (id: string, tests: MedicalTest[]) =>
+  apiSend<MedicalTest[]>(`/api/v1/documents/${id}/tests`, "PUT", { tests });
 export const getDocumentSummary = (id: string) =>
   apiGet<{ summary: string }>(`/api/v1/documents/${id}/summary`);
 
@@ -91,9 +110,9 @@ export interface QAResponse {
 }
 
 export const askDocumentQuestion = (documentId: string, question: string) =>
-  apiPost<QAResponse>(`/api/v1/documents/${documentId}/ask`, { question });
+  apiSend<QAResponse>(`/api/v1/documents/${documentId}/ask`, "POST", { question });
 export const askAllDocuments = (question: string) =>
-  apiPost<QAResponse>("/api/v1/ask", { question });
+  apiSend<QAResponse>("/api/v1/ask", "POST", { question });
 
 /* ---------- test history ---------- */
 
@@ -101,6 +120,7 @@ export interface TestHistoryItem {
   document_id: string;
   filename: string;
   uploaded_at: string;
+  report_date?: string | null;
   value: string;
   unit: string | null;
   reference_range: string | null;
@@ -142,4 +162,30 @@ function getSessionId(): string {
 }
 
 export const agentChat = (message: string) =>
-  apiPost<{ answer: string }>("/api/v1/agent/chat", { message, session_id: getSessionId() });
+  apiSend<{ answer: string }>("/api/v1/agent/chat", "POST", { message, session_id: getSessionId() });
+
+/* ---------- saved notes ---------- */
+
+export interface SavedNote {
+  id: string;
+  title: string;
+  content: string;
+  category: "note" | "insight" | "doctor_question" | string;
+  document_id?: string | null;
+  document_name?: string | null;
+  created_at: string;
+}
+
+export interface SavedNoteCreate {
+  title: string;
+  content: string;
+  category?: "note" | "insight" | "doctor_question";
+  document_id?: string | null;
+  document_name?: string | null;
+}
+
+export const getSavedNotes = () => apiGet<SavedNote[]>("/api/v1/saved/");
+export const createSavedNote = (data: SavedNoteCreate) =>
+  apiSend<SavedNote>("/api/v1/saved/", "POST", data);
+export const deleteSavedNote = (id: string) =>
+  apiSend<{ message: string; id: string }>(`/api/v1/saved/${id}`, "DELETE");

@@ -25,7 +25,7 @@ function TestHistory() {
 
   const chartData = data?.history
     .map((h) => ({
-      date: new Date(h.uploaded_at).toLocaleDateString(),
+      date: h.report_date || new Date(h.uploaded_at).toLocaleDateString(),
       value: parseFloat(h.value.replace(/,/g, "")),
     }))
     .filter((d) => !isNaN(d.value));
@@ -91,7 +91,7 @@ function TestHistory() {
               <tbody>
                 {data.history.map((h, i) => (
                   <tr key={i} className="border-b border-[#E3DFD6]/60">
-                    <td className="py-3 pr-4">{new Date(h.uploaded_at).toLocaleDateString()}</td>
+                    <td className="py-3 pr-4">{h.report_date || new Date(h.uploaded_at).toLocaleDateString()}</td>
                     <td className="py-3 pr-4">{h.value} {h.unit || ""}</td>
                     <td className="py-3 pr-4 text-[#1C2B33]/60">{h.reference_range || "—"}</td>
                     <td className="py-3 pr-4">
