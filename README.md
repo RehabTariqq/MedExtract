@@ -1,4 +1,4 @@
-# MedExtract
+# MedExtract 1
 
 **AI-powered medical document intelligence.** Upload PDF lab reports, extract structured test results (with OCR fallback for scanned PDFs), track biomarkers over time, and ask grounded questions backed by citations from your own documents.
 
